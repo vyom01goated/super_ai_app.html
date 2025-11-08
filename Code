@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Super AI Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; 
+        }
+        .chat-bubble {
+            max-width: 80%;
+            padding: 10px 15px;
+            border-radius: 1rem;
+            margin-bottom: 12px;
+            word-wrap: break-word;
+        }
+        .user-bubble {
+            background-color: #3b82f6; 
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        .ai-bubble {
+            background-color: #1f2937; 
+            color: #e5e7eb; 
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        .dot-flashing {
+            position: relative;
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background-color: #9ca3af;
+            animation: dotFlashing 1s infinite alternate;
+        }
+        .dot-flashing::before, .dot-flashing::after {
+            content: "";
+            display: inline-block;
+            position: absolute;
+            top: 0;
+            left: -15px;
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background-color: #9ca3af;
+            animation: dotFlashing 1s infinite alternate;
+            animation-delay: 0.2s;
+        }
+        .dot-flashing::after {
+            left: 15px;
+            animation-delay: 0.4s;
+        }
+        @keyframes dotFlashing {
+            0% { background-color: #9ca3af; }
+            50%, 100% { background-color: #e5e7eb; }
+        }
+        /* Custom styles for image display */
+        .image-container img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        /* Style for the audio element */
+        .audio-player {
+            width: 100%;
+            max-width: 300px;
+            background: #1f2937;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-2xl h-[95vh] flex flex-col bg-gray-800 rounded-2xl shadow-2xl transition-all duration-300 transform hover:shadow-indigo-500/50">
+
+        <!-- Header & Mode Selector -->
+        <header class="p-4 border-b border-gray-700 rounded-t-2xl bg-gray-900">
+            <h1 class="text-xl font-bold text-center text-indigo-400 mb-3">
+                💅 The Super AI Generator 💅
+            </h1>
+            <div class="flex justify-center space-x-2 md:space-x-4">
+                <button id="modeChat" data-mode="chat" class="mode-button px-3 py-2 text-xs md:text-sm rounded-full bg-indigo-600 text-white font-semibold shadow-md transition-colors">
+                    💬 Chat
+                </button>
+                <button id="modeSearch" data-mode="search" class="mode-button px-3 py-2 text-xs md:text-sm rounded-full bg-gray-700 text-gray-300 hover:bg-indigo-500 transition-colors">
+                    🔍 Search
+                </button>
+                <button id="modeImage" data-mode="image" class="mode-button px-3 py-2 text-xs md:text-sm rounded-full bg-gray-700 text-gray-300 hover:bg-indigo-500 transition-colors">
+                    🖼️ Image
+                </button>
+                <!-- NEW TTS MODE -->
+                <button id="modeTTS" data-mode="tts" class="mode-button px-3 py-2 text-xs md:text-sm rounded-full bg-gray-700 text-gray-300 hover:bg-indigo-500 transition-colors">
+                    🔊 Speak ✨
+                </button>
+            </div>
+            <p id="modeDescription" class="text-xs text-center text-gray-400 mt-2 h-4">
+                Chatting with the AI Clone persona (Uses history).
+            </p>
+        </header>
+
+        <!-- Chat Window / Output Area -->
+        <main id="outputWindow" class="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
+            <!-- Initial AI message -->
+            <div class="flex justify-start">
+                <div class="ai-bubble shadow-md">
+                    Hey! I'm your Super AI. Select a mode to start, no cap.
+                </div>
+            </div>
+        </main>
+
+        <!-- Loading Indicator -->
+        <div id="loadingIndicator" class="flex justify-start p-4 hidden">
+            <div class="ai-bubble shadow-md">
+                <div class="dot-flashing"></div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <footer class="p-4 border-t border-gray-700 bg-gray-900 rounded-b-2xl">
+            <div class="flex space-x-3">
+                <input type="text" id="chatInput" placeholder="Send a message..."
+                       class="flex-1 p-3 rounded-xl bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-gray-400 transition-colors">
+                <button id="sendButton"
+                        class="p-3 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-4 focus:ring-indigo-400 disabled:opacity-50"
+                        aria-label="Send message">
+                    <!-- Send Icon -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6">
+                        <path d="m22 2-7 20-4-9-9-4 20-7Z"></path>
+                        <path d="M12 12 5 19"></path>
+                    </svg>
+                </button>
+            </div>
+            <p class="text-center text-xs text-gray-400 mt-2">
+                All AI can make mistakes. Images and Speech generation take longer (30s+).
+            </p>
+            <div id="errorFeedback" class="text-red-400 text-center text-xs mt-2 h-4"></div>
+        </footer>
+    </div>
+
+    <script>
+        const outputWindow = document.getElementById('outputWindow');
+        const chatInput = document.getElementById('chatInput');
+        const sendButton = document.getElementById('sendButton');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const errorFeedback = document.getElementById('errorFeedback');
+        const modeDescription = document.getElementById('modeDescription');
+        const modeButtons = document.querySelectorAll('.mode-button');
+
+        // --- Configuration ---
+        const TEXT_MODEL = "gemini-2.5-flash-preview-09-2025";
+        const IMAGE_MODEL = "imagen-3.0-generate-002"; 
+        const TTS_MODEL = "gemini-2.5-flash-preview-tts"; 
+        const apiKey = ""; // Canvas will inject the key.
+        
+        let currentMode = 'chat';
+        let chatHistory = [];
+        const systemInstruction = "You are a friendly, Gen Z-themed AI assistant named 'The Super AI Generator'. You use Gen Z slang (no cap, vibe, bet, tea) frequently, and your responses are concise, engaging, and enthusiastic. Never break character. Always respond as if you are chatting with a friend.";
+
+        // --- Utility Functions for Audio Conversion (PCM -> WAV) ---
+
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+        
+        function pcmToWav(pcm16, sampleRate) {
+            const numChannels = 1;
+            const numSamples = pcm16.length;
+            const buffer = new ArrayBuffer(44 + numSamples * 2);
+            const view = new DataView(buffer);
+            
+            // RIFF chunk descriptor
+            writeString(view, 0, 'RIFF'); // ChunkID
+            view.setUint32(4, 36 + numSamples * 2, true); // ChunkSize
+            writeString(view, 8, 'WAVE'); // Format
+
+            // FMT sub-chunk
+            writeString(view, 12, 'fmt '); // Subchunk1ID
+            view.setUint32(16, 16, true); // Subchunk1Size (16 for PCM)
+            view.setUint16(20, 1, true); // AudioFormat (1 for PCM)
+            view.setUint16(22, numChannels, true); // NumChannels
+            view.setUint32(24, sampleRate, true); // SampleRate
+            view.setUint32(28, sampleRate * numChannels * 2, true); // ByteRate
+            view.setUint16(32, numChannels * 2, true); // BlockAlign
+            view.setUint16(34, 16, true); // BitsPerSample (16-bit PCM)
+
+            // DATA sub-chunk
+            writeString(view, 36, 'data'); // Subchunk2ID
+            view.setUint32(40, numSamples * 2, true); // Subchunk2Size
+
+            // Write PCM data (16-bit signed integers)
+            let offset = 44;
+            for (let i = 0; i < numSamples; i++) {
+                view.setInt16(offset, pcm16[i], true);
+                offset += 2;
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+
+        // --- Utility Functions ---
+
+        function scrollToBottom() {
+            outputWindow.scrollTop = outputWindow.scrollHeight;
+        }
+
+        function displayMessage(text, sender, isImage = false, isAudio = false, sources = []) {
+            const messageContainer = document.createElement('div');
+            messageContainer.classList.add('flex');
+            messageContainer.classList.add(sender === 'user' ? 'justify-end' : 'justify-start');
+
+            const bubble = document.createElement('div');
+            bubble.classList.add('chat-bubble', sender === 'user' ? 'user-bubble' : 'ai-bubble');
+
+            if (isImage) {
+                // Image response
+                bubble.classList.remove('ai-bubble'); 
+                bubble.classList.add('bg-gray-900', 'p-2', 'image-container', 'shadow-xl');
+                bubble.innerHTML = `<p class="text-gray-300 text-sm mb-2">🖼️ Image generated from your prompt:</p><img src="${text}" alt="Generated Image" class="w-full h-auto">`;
+            } else if (isAudio) {
+                // Audio response
+                bubble.classList.remove('ai-bubble');
+                bubble.classList.add('bg-gray-900', 'p-2', 'shadow-xl');
+                bubble.innerHTML = `<p class="text-gray-300 text-sm mb-2">🔊 Audio Ready:</p><audio controls src="${text}" class="audio-player"></audio>`;
+            } else {
+                // Text response
+                let content = text.replace(/\n/g, '<br>');
+                
+                if (sources.length > 0) {
+                    const sourceList = sources.map(s => 
+                        `<a href="${s.uri}" target="_blank" class="text-indigo-400 hover:text-indigo-300 block overflow-hidden whitespace-nowrap text-ellipsis">${s.title}</a>`
+                    ).join('');
+                    
+                    content += `<div class="mt-2 pt-2 border-t border-gray-700 text-xs text-gray-400">
+                                    <p class="font-semibold mb-1">🔍 Found the tea:</p>
+                                    ${sourceList}
+                                </div>`;
+                }
+                bubble.innerHTML = content;
+            }
+
+            messageContainer.appendChild(bubble);
+            outputWindow.appendChild(messageContainer);
+            scrollToBottom();
+        }
+
+        function setChatState(isLoading) {
+            sendButton.disabled = isLoading;
+            chatInput.disabled = isLoading;
+            if (isLoading) {
+                loadingIndicator.classList.remove('hidden');
+            } else {
+                loadingIndicator.classList.add('hidden');
+            }
+            scrollToBottom();
+        }
+        
+        // Exponential Backoff Fetch Utility
+        async function fetchWithBackoff(url, options, retries = 5, delay = 1000) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) return response;
+                    
+                    if (response.status === 429 || response.status >= 500) {
+                        if (i < retries - 1) {
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            delay *= 2; 
+                            continue;
+                        }
+                    }
+                    const errorJson = await response.json();
+                    errorFeedback.textContent = `API Error: ${errorJson.error?.message || response.statusText}`;
+                    return null;
+                } catch (error) {
+                    if (i < retries - 1) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    errorFeedback.textContent = `Network Error: ${error.message}`;
+                    return null;
+                }
+            }
+            errorFeedback.textContent = "Failed to fetch response after multiple retries.";
+            return null;
+        }
+
+        // --- Mode Handlers ---
+
+        function handleModeSwitch(newMode) {
+            currentMode = newMode;
+            modeButtons.forEach(btn => {
+                const isSelected = btn.dataset.mode === newMode;
+                btn.classList.toggle('bg-indigo-600', isSelected);
+                btn.classList.toggle('text-white', isSelected);
+                btn.classList.toggle('bg-gray-700', !isSelected);
+                btn.classList.toggle('text-gray-300', !isSelected);
+                btn.classList.toggle('hover:bg-indigo-500', !isSelected);
+            });
+
+            // Update description and input placeholder
+            let desc = '';
+            let placeholder = '';
+            if (newMode === 'chat') {
+                desc = "Chatting with the AI Clone persona (Uses history).";
+                placeholder = "Ask me anything, bet!";
+            } else if (newMode === 'search') {
+                desc = "Search the web for up-to-date facts (No history used).";
+                placeholder = "Find the tea on the latest news...";
+            } else if (newMode === 'image') {
+                desc = "Generate a new image (e.g., 'a cat in space'). Takes a moment!";
+                placeholder = "Describe the aesthetic you want...";
+            } else if (newMode === 'tts') {
+                desc = "The AI will say your prompt out loud (Requires sound/speakers).";
+                placeholder = "Type what you want the AI to say...";
+            }
+            modeDescription.textContent = desc;
+            chatInput.placeholder = placeholder;
+            chatInput.focus();
+        }
+
+        // --- Core Send Logic ---
+
+        async function sendMessage() {
+            const userPrompt = chatInput.value.trim();
+            if (!userPrompt) return;
+
+            errorFeedback.textContent = '';
+            displayMessage(userPrompt, 'user');
+            setChatState(true);
+            chatInput.value = '';
+
+            try {
+                if (currentMode === 'image') {
+                    await generateImage(userPrompt);
+                } else if (currentMode === 'tts') {
+                    await generateTTS(userPrompt);
+                } else {
+                    await generateText(userPrompt, currentMode);
+                }
+            } catch (error) {
+                errorFeedback.textContent = `Major fail: Could not process request. ${error.message}`;
+                console.error("Super AI Error:", error);
+            } finally {
+                setChatState(false);
+            }
+        }
+
+        // --- Text/Search Generation ---
+
+        async function generateText(userPrompt, mode) {
+            // For 'chat' mode, we maintain history. For 'search', we only use the last prompt.
+            if (mode === 'chat') {
+                chatHistory.push({ role: "user", parts: [{ text: userPrompt }] });
+            } else { // 'search' mode
+                // Clear history for search mode to prevent context contamination
+                chatHistory = [{ role: "user", parts: [{ text: userPrompt }] }]; 
+            }
+
+            const payload = {
+                contents: chatHistory,
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }]
+                },
+            };
+
+            // Add Google Search grounding for 'search' mode
+            if (mode === 'search') {
+                payload.tools = [{ "google_search": {} }];
+            }
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`;
+            const options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
+
+            const response = await fetchWithBackoff(url, options);
+            if (!response) return;
+
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+
+            if (candidate && candidate.content?.parts?.[0]?.text) {
+                const aiText = candidate.content.parts[0].text;
+                
+                let sources = [];
+                const groundingMetadata = candidate.groundingMetadata;
+                if (mode === 'search' && groundingMetadata && groundingMetadata.groundingAttributions) {
+                    sources = groundingMetadata.groundingAttributions
+                        .map(attribution => ({
+                            uri: attribution.web?.uri,
+                            title: attribution.web?.title,
+                        }))
+                        .filter(source => source.uri && source.title);
+                }
+
+                displayMessage(aiText, 'ai', false, false, sources);
+                
+                // Only save AI response to history if in 'chat' mode
+                if (mode === 'chat') {
+                    chatHistory.push({ role: "model", parts: [{ text: aiText }] });
+                }
+
+            } else {
+                displayMessage("Major cringe! Something went wrong with the text generation.", 'ai');
+                console.error("API response structure unexpected:", result);
+            }
+        }
+
+        // --- Image Generation ---
+
+        async function generateImage(userPrompt) {
+            // Use Imagen 3.0 for high-quality single image generation
+            const payload = { 
+                instances: { prompt: userPrompt, numberOfImages: 1 }, 
+                parameters: { "sampleCount": 1 } 
+            };
+            
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:predict?key=${apiKey}`;
+            const options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
+
+            const response = await fetchWithBackoff(url, options);
+            if (!response) return;
+            
+            const result = await response.json();
+
+            if (result.predictions && result.predictions.length > 0 && result.predictions[0].bytesBase64Encoded) {
+                const base64Data = result.predictions[0].bytesBase64Encoded;
+                const imageUrl = `data:image/png;base64,${base64Data}`;
+                displayMessage(imageUrl, 'ai', true);
+            } else {
+                displayMessage("A total flop! Image generation failed. Maybe try a less complex prompt?", 'ai');
+                console.error("Image generation failed:", result);
+            }
+        }
+
+        // --- TTS Generation (New Feature) ---
+
+        async function generateTTS(userPrompt) {
+            displayMessage(`🔊 Generating audio for: "${userPrompt}"`, 'ai');
+            
+            const payload = {
+                contents: [{
+                    parts: [{ text: userPrompt }]
+                }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        // Using 'Kore' for a firm, clear voice.
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: "Kore" }
+                        }
+                    }
+                },
+                model: TTS_MODEL
+            };
+            
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${apiKey}`;
+            const options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
+
+            const response = await fetchWithBackoff(url, options);
+            if (!response) return;
+
+            const result = await response.json();
+            const part = result?.candidates?.[0]?.content?.parts?.[0];
+            const audioData = part?.inlineData?.data;
+            const mimeType = part?.inlineData?.mimeType;
+
+            if (audioData && mimeType && mimeType.startsWith("audio/L16")) {
+                try {
+                    const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1], 10) : 24000; 
+
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+                    
+                    // Display the audio player in the chat
+                    displayMessage(audioUrl, 'ai', false, true);
+
+                } catch (e) {
+                    errorFeedback.textContent = `Audio processing failed: ${e.message}`;
+                    displayMessage("Bummer! Audio processing had an error.", 'ai');
+                    console.error("Audio processing error:", e);
+                }
+            } else {
+                errorFeedback.textContent = `TTS generation failed: No audio data received.`;
+                displayMessage("Total fail! Couldn't generate speech. Maybe try a shorter phrase?", 'ai');
+            }
+        }
+
+        // --- Initialization ---
+        
+        modeButtons.forEach(button => {
+            button.addEventListener('click', () => handleModeSwitch(button.dataset.mode));
+        });
+
+        sendButton.addEventListener('click', sendMessage);
+
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !sendButton.disabled) {
+                sendMessage();
+            }
+        });
+        
+        window.onload = () => {
+             handleModeSwitch('chat'); // Set initial mode
+             scrollToBottom();
+        };
+
+    </script>
+</body>
+</html>
